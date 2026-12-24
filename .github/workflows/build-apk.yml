@@ -4190,7 +4190,7 @@ jobs:
           import com.risalet.app.ui.theme.RisaletTheme
           import dagger.hilt.android.AndroidEntryPoint
           import kotlinx.coroutines.flow.first
-          import kotlinx.coroutines.lifecycle.lifecycleScope
+          import androidx.lifecycle.lifecycleScope
           import kotlinx.coroutines.launch
           import javax.inject.Inject
 
