@@ -1,4 +1,3 @@
-```yaml
 name: Risalet APK Olustur ve Derle
 
 on:
@@ -4261,6 +4260,3 @@ jobs:
         with:
           name: Risalet-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-```
-
----
