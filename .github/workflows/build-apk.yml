@@ -1520,83 +1520,115 @@ jobs:
           RISALET_EOF
 
           cat << 'RISALET_EOF' > app/src/main/java/com/risalet/app/service/NotificationHelper.kt
-          package com.risalet.app.service
+package com.risalet.app.service
 
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.PendingIntent
-          import android.content.Context
-          import android.content.Intent
-          import androidx.core.app.NotificationCompat
-          import com.risalet.app.MainActivity
-          import com.risalet.app.R
-          import com.risalet.app.domain.model.NextPrayerInfo
-          import com.risalet.app.domain.model.PrayerDay
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.risalet.app.MainActivity
+import com.risalet.app.R
+import com.risalet.app.domain.model.NextPrayerInfo
+import com.risalet.app.domain.model.PrayerDay
+import java.time.LocalTime
 
-          object NotificationHelper {
-              const val CHANNEL_ID = "risalet_prayer_countdown"
-              const val NOTIFICATION_ID = 1001
+object NotificationHelper {
+    const val CHANNEL_ID = "risalet_prayer_countdown"
+    const val NOTIFICATION_ID = 1001
 
-              fun ensureChannel(context: Context) {
-                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                      val channel = NotificationChannel(
-                          CHANNEL_ID,
-                          context.getString(R.string.notification_channel_name),
-                          NotificationManager.IMPORTANCE_LOW
-                      ).apply {
-                          description = context.getString(R.string.notification_channel_desc)
-                          setShowBadge(false)
-                          enableVibration(false)
-                          setSound(null, null)
-                      }
-                      manager.createNotificationChannel(channel)
-                  }
-              }
+    fun ensureChannel(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.notification_channel_desc)
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
 
-              fun buildCountdownNotification(
-                  context: Context,
-                  prayerDay: PrayerDay?,
-                  nextInfo: NextPrayerInfo?
-              ): Notification {
-                  ensureChannel(context)
-                  val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                  }
-                  val pendingIntent = PendingIntent.getActivity(
-                      context,
-                      0,
-                      openAppIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                  )
+    fun buildCountdownNotification(
+        context: Context,
+        prayerDay: PrayerDay?,
+        nextInfo: NextPrayerInfo?,
+        now: LocalTime = LocalTime.now()
+    ): Notification {
+        ensureChannel(context)
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
-                  val title = if (nextInfo != null && prayerDay != null) {
-                      "${nextInfo.nextPrayer.displayName} vaktine ${nextInfo.remainingFormatted} (${nextInfo.nextTimeFormatted})"
-                  } else {
-                      "Risalet • Namaz Vakitleri"
-                  }
+        val shortRemaining = nextInfo?.remainingFormatted?.let { raw ->
+            if (raw.count { it == ':' } == 2) raw.substringBeforeLast(":") else raw
+        }
 
-                  val subtitle = if (prayerDay != null) {
-                      "${prayerDay.locationLabel} • İmsak ${prayerDay.slots()[0].formattedTime} | Akşam ${prayerDay.slots()[4].formattedTime}"
-                  } else {
-                      "Vakit bilgisi hazırlanıyor..."
-                  }
+        val title = if (nextInfo != null && prayerDay != null && shortRemaining != null) {
+            "${nextInfo.nextPrayer.displayName} • $shortRemaining kaldı"
+        } else {
+            "Risalet"
+        }
 
-                  return NotificationCompat.Builder(context, CHANNEL_ID)
-                      .setSmallIcon(R.drawable.ic_notification)
-                      .setContentTitle(title)
-                      .setContentText(subtitle)
-                      .setOngoing(true)
-                      .setOnlyAlertOnce(true)
-                      .setSilent(true)
-                      .setPriority(NotificationCompat.PRIORITY_LOW)
-                      .setCategory(NotificationCompat.CATEGORY_STATUS)
-                      .setContentIntent(pendingIntent)
-                      .build()
-              }
-          }
-          RISALET_EOF
+        val shortLocation = prayerDay?.locationLabel?.substringAfterLast(", ")?.trim().orEmpty()
+        val subtitle = if (prayerDay != null && nextInfo != null) {
+            val locPrefix = if (shortLocation.isNotBlank()) "$shortLocation • " else ""
+            "$locPrefix${nextInfo.nextPrayer.displayName} ${nextInfo.nextTimeFormatted}"
+        } else {
+            "Vakitler güncelleniyor..."
+        }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setShowWhen(false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(pendingIntent)
+
+        if (prayerDay != null) {
+            val remainingSlots = prayerDay.slots().filter { !it.time.isBefore(now) }
+            val inboxStyle = NotificationCompat.InboxStyle()
+                .setBigContentTitle(title)
+                .setSummaryText(shortLocation.ifBlank { "Bugün" })
+
+            if (remainingSlots.isNotEmpty()) {
+                remainingSlots.forEach { slot ->
+                    val marker = if (nextInfo != null && !nextInfo.isTomorrow && nextInfo.nextPrayer == slot.name) {
+                        "▸ "
+                    } else {
+                        "  "
+                    }
+                    inboxStyle.addLine("$marker${slot.name.displayName}: ${slot.formattedTime}")
+                }
+            } else {
+                inboxStyle.addLine("▸ İmsak (Yarın): ${prayerDay.slots().first().formattedTime}")
+            }
+
+            builder.setStyle(inboxStyle)
+        }
+
+        return builder.build()
+    }
+}
+RISALET_EOF
 
           cat << 'RISALET_EOF' > app/src/main/java/com/risalet/app/service/PrayerNotificationService.kt
           package com.risalet.app.service
