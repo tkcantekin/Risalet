@@ -1711,13 +1711,15 @@ RISALET_EOF
                               }
                           }
 
-                          val day = cachedDay
-                          val nextInfo = day?.let { prayerRepository.calculateNextPrayer(it) }
-                          val notification = NotificationHelper.buildCountdownNotification(
-                              this@PrayerNotificationService,
-                              day,
-                              nextInfo
-                          )
+                          val now = java.time.LocalTime.now()
+val day = cachedDay
+val nextInfo = day?.let { prayerRepository.calculateNextPrayer(it, now) }
+val notification = NotificationHelper.buildCountdownNotification(
+    this@PrayerNotificationService,
+    day,
+    nextInfo,
+    now
+)
                           nm.notify(NotificationHelper.NOTIFICATION_ID, notification)
 
                           delay(15_000L)
